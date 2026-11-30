@@ -105,26 +105,38 @@ interface Plan {
 function buildPlans(displayPrice: (sku: string) => string | undefined): Plan[] {
   const [monthly, yearly] = SKUS;
   const lifetime = LIFETIME_SKU;
+  // Prices come ONLY from the store's localized displayPrice. When a
+  // product hasn't loaded, show the billing period with no price at
+  // all — a hardcoded USD fallback can differ from the localized price
+  // in the purchase flow (Google Play Subscriptions policy; this is
+  // what got version code 1007 rejected).
+  const yp = displayPrice(yearly);
+  const mp = displayPrice(monthly);
+  const lp = displayPrice(lifetime);
   return [
     {
       sku: yearly,
       name: "Yearly",
-      priceLine: `${displayPrice(yearly) ?? "$49.99"} / year`,
-      thenLine: `Free for 7 days, then ${displayPrice(yearly) ?? "$49.99"}/year — cancel anytime`,
+      priceLine: yp ? `${yp} / year` : "Per year",
+      thenLine: yp
+        ? `Free for 7 days, then ${yp}/year — cancel anytime`
+        : "Free for 7 days — cancel anytime",
       badge: "BEST VALUE",
       trial: true,
     },
     {
       sku: monthly,
       name: "Monthly",
-      priceLine: `${displayPrice(monthly) ?? "$4.99"} / month`,
-      thenLine: `Free for 7 days, then ${displayPrice(monthly) ?? "$4.99"}/month — cancel anytime`,
+      priceLine: mp ? `${mp} / month` : "Per month",
+      thenLine: mp
+        ? `Free for 7 days, then ${mp}/month — cancel anytime`
+        : "Free for 7 days — cancel anytime",
       trial: true,
     },
     {
       sku: lifetime,
       name: "Lifetime",
-      priceLine: `${displayPrice(lifetime) ?? "$99.99"} one-time`,
+      priceLine: lp ? `${lp} one-time` : "One-time payment",
       thenLine: "One-time payment. No subscription, no trial.",
       trial: false,
     },

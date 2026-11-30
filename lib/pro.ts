@@ -43,8 +43,7 @@ import { FREE_ENTRY_LIMIT } from "./types";
 // Product IDs match App Store Connect: Joey created the Lifetime
 // non-consumable there as "flightjournal.pro" (reference name
 // "Flight Journal Pro"); Monthly/Yearly follow the same scheme.
-// TODO: create the same IDs in Play Console after uploading a build
-// with billing.
+// The same IDs exist in Play Console (created Nov 28, 2026).
 const IOS_SKUS = ["flightjournal.pro.monthly", "flightjournal.pro.yearly", "flightjournal.pro"];
 const ANDROID_SKUS = ["flightjournal.pro.monthly", "flightjournal.pro.yearly", "flightjournal.pro"];
 
@@ -56,12 +55,6 @@ export const SKU_NAMES: Record<string, string> = {
   "flightjournal.pro.monthly": "Pro Monthly",
   "flightjournal.pro.yearly": "Pro Yearly",
   "flightjournal.pro": "Pro Lifetime",
-};
-
-export const SKU_PRICES: Record<string, string> = {
-  "flightjournal.pro.monthly": "$4.99/mo",
-  "flightjournal.pro.yearly": "$49.99/yr",
-  "flightjournal.pro": "$99.99 once",
 };
 
 /** Shared copy for the demo-mode (no store products yet) state. */

@@ -35,12 +35,6 @@ export const SKU_NAMES: Record<string, string> = {
   "flightjournal.pro": "Pro Lifetime",
 };
 
-export const SKU_PRICES: Record<string, string> = {
-  "flightjournal.pro.monthly": "$4.99/mo",
-  "flightjournal.pro.yearly": "$49.99/yr",
-  "flightjournal.pro": "$99.99 once",
-};
-
 /** Shared copy for the demo-mode (no store products yet) state. */
 export const PRO_NOT_ON_SALE_TITLE = "Pro isn't on sale yet";
 export const PRO_NOT_ON_SALE_MESSAGE =

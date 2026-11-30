@@ -6,11 +6,14 @@
  * Monthly and Yearly carry a 7-day free trial (presented here and on
  * the onboarding paywall); Lifetime is a one-time purchase, no trial.
  *
- * Product IDs are placeholders (TODO in lib/pro.ts) — Joey creates the
- * real products in App Store Connect / Play Console before launch.
- * Until then there is no store connection: buying and restoring report
- * "unavailable" and this screen says so plainly — Pro is never granted
- * for free, and no control on this screen is a dead tap.
+ * Products are live in App Store Connect and Play Console with the IDs
+ * in lib/pro.ts. Prices on this screen come ONLY from the store's own
+ * product data (localized displayPrice) — never a hardcoded fallback:
+ * Google Play rejected version code 1007 under the Subscriptions policy
+ * because a fallback USD price could differ from the localized price in
+ * the purchase flow. When the store isn't reachable, buying and
+ * restoring report "unavailable" and this screen says so plainly — Pro
+ * is never granted for free.
  */
 import { useEffect } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
@@ -26,7 +29,6 @@ import {
   PRO_NOT_ON_SALE_MESSAGE,
   PRO_NOT_ON_SALE_TITLE,
   SKU_NAMES,
-  SKU_PRICES,
   SKUS,
   isSubscriptionSku,
   usePro,
@@ -135,14 +137,20 @@ export default function ProScreen() {
           {SKUS.map((sku) => {
             const p = products.find((x) => x.id === sku);
             const trial = isSubscriptionSku(sku);
-            const price = p?.displayPrice ?? SKU_PRICES[sku] ?? "";
+            // Store price only (localized displayPrice). No product
+            // loaded = no price shown and no purchase offered, so the
+            // price on this screen can never differ from the price in
+            // the store's purchase flow.
+            const price = p?.displayPrice ?? "";
             return (
               <Card key={sku}>
                 <Text style={styles.planName}>{SKU_NAMES[sku] ?? sku}</Text>
-                <Text style={styles.planPrice}>{price}</Text>
+                {price ? <Text style={styles.planPrice}>{price}</Text> : null}
                 <Text style={styles.trialText}>
                   {trial
-                    ? `Free for 7 days, then ${price} — cancel anytime`
+                    ? price
+                      ? `Free for 7 days, then ${price} — cancel anytime`
+                      : "Free for 7 days — cancel anytime"
                     : "One-time purchase — yours forever"}
                 </Text>
                 <PrimaryButton
@@ -154,16 +162,16 @@ export default function ProScreen() {
                         : "Get Pro"
                   }
                   onPress={() => onBuy(sku)}
-                  disabled={busySku !== null}
+                  disabled={busySku !== null || !p}
                 />
               </Card>
             );
           })}
-          <Text style={styles.note}>
-            {connected
-              ? "Prices shown are the planned prices. Real store products are created in App Store Connect / Play Console before launch."
-              : `${PRO_NOT_ON_SALE_TITLE} — ${PRO_NOT_ON_SALE_MESSAGE} The plans below are the launch plans; picking one now just shows you this message.`}
-          </Text>
+          {!connected ? (
+            <Text style={styles.note}>
+              {`${PRO_NOT_ON_SALE_TITLE} — ${PRO_NOT_ON_SALE_MESSAGE} The plans below are the launch plans; picking one now just shows you this message.`}
+            </Text>
+          ) : null}
         </>
       )}
 
