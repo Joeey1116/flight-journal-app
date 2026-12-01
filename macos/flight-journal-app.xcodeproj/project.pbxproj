@@ -342,7 +342,7 @@ export ENTRY_FILE=node_modules/expo-router/entry.js
 				DEAD_CODE_STRIPPING = NO;
 				INFOPLIST_FILE = "flight-journal-app-macos/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -368,7 +368,7 @@ export ENTRY_FILE=node_modules/expo-router/entry.js
 				MARKETING_VERSION = 1.0.0;
 				INFOPLIST_FILE = "flight-journal-app-macos/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 12.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
