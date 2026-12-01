@@ -9,7 +9,7 @@
         "com.google.android.gms.permission.AD_ID"
       ],
       "package": "com.beatrackfaminc.flightjournal",
-      "versionCode": 2000
+      "versionCode": 3000
     },
     "extra": {
       "eas": {
@@ -18,7 +18,7 @@
     },
     "icon": "./assets/icon.png",
     "ios": {
-      "buildNumber": "2000",
+      "buildNumber": "3000",
       "bundleIdentifier": "com.beatrackfaminc.flightjournal",
       "deploymentTarget": "16.4",
       "infoPlist": {
@@ -83,7 +83,7 @@
     "scheme": "flightjournal",
     "slug": "flight-journal-app",
     "userInterfaceStyle": "dark",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "web": {
       "backgroundColor": "#05070D",
       "bundler": "metro",
