@@ -58,6 +58,7 @@
           }
         }
       ],
+      "./plugins/with-scene-lifecycle",
       "./plugins/with-kotlin-gradle-plugin-version",
       "./plugins/with-privacy-manifest",
       "./plugins/with-app-clip",
