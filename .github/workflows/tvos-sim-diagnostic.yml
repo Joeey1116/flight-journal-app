@@ -1,0 +1,146 @@
+name: Diagnose tvOS launch (Simulator)
+
+# One-off diagnostic (Dec 3, 2026): Flight Journal's tvOS 1.0 build
+# 1007 was REJECTED under Guideline 2.1(a) — crashed on launch on
+# Apple's review Apple TV (tvOS 26.6.1). Apple's three .ips logs all
+# show the same signature: EXC_CRASH/SIGABRT, an Objective-C exception
+# rethrown inside facebook::react::ObjCTurboModule::
+# performVoidMethodInvocation on the turbomodulemanager queue — a
+# TurboModule void method threw on tvOS — but the stripped logs do
+# NOT name the exception or the module. This workflow builds the SAME
+# tvOS project (EXPO_TV=1 prebuild, Release, embedded JS bundle) for
+# the tvOS SIMULATOR — no signing needed — boots an Apple TV
+# simulator, launches the app, and captures the simulator log, which
+# prints the exception name + reason verbatim. The capture step FAILS
+# if the app fatals, so green means the app survived launch on
+# current code. Diagnostic only: uploads nothing to App Store Connect
+# and changes no version numbers. Ported from the Rewards/Motivation
+# diagnostics that root-caused their tvOS launch crashes on Dec 3.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnose:
+    name: Run FlightJournal tvOS in the simulator and capture the launch error
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v5
+
+      - name: Select the newest Xcode on the runner
+        run: |
+          XC="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$XC" ]; then XC="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"; fi
+          echo "Using $XC"
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci --legacy-peer-deps
+        env:
+          EXPO_NO_TELEMETRY: '1'
+
+      - name: Generate the native project for tvOS (expo prebuild)
+        run: npx expo prebuild -p ios --no-install
+        env:
+          EXPO_TV: '1'
+          EXPO_NO_TELEMETRY: '1'
+
+      - name: Verify the generated project is really tvOS (and clipless)
+        run: |
+          grep -q 'SDKROOT = appletvos' ios/FlightJournal.xcodeproj/project.pbxproj
+          grep -q 'platform :tvos' ios/Podfile
+          if grep -q 'FlightJournalClip' ios/FlightJournal.xcodeproj/project.pbxproj; then
+            echo "::error::App Clip target leaked into the tvOS project — App Clips are iOS-only."
+            exit 1
+          fi
+          grep -q 'PROVISIONING_PROFILE_SPECIFIER = "FlightJournal - Pilot Logbook"' ios/FlightJournal.xcodeproj/project.pbxproj
+          echo "Generated project verified: tvOS SDKROOT, tvos Podfile, no clip target, in-project Release profile."
+
+      - name: Install CocoaPods (tvOS target)
+        working-directory: ios
+        run: pod install
+        env:
+          EXPO_TV: '1'
+
+      - name: Make sure a tvOS simulator runtime exists
+        run: |
+          xcrun simctl list runtimes
+          if ! xcrun simctl list runtimes | grep -q "tvOS"; then
+            echo "No tvOS runtime on this runner — downloading (one-off, slow)."
+            xcodebuild -downloadPlatform tvOS
+            xcrun simctl list runtimes
+          fi
+
+      - name: Build the tvOS app for the simulator (Release, unsigned)
+        env:
+          EXPO_TV: '1'
+        run: |
+          xcodebuild build \
+            -workspace ios/FlightJournal.xcworkspace \
+            -scheme FlightJournal \
+            -configuration Release \
+            -destination 'generic/platform=tvOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            PROVISIONING_PROFILE_SPECIFIER=""
+
+      - name: Boot an Apple TV simulator, launch the app, capture the log
+        run: |
+          UDID="$(xcrun simctl list devices available | awk '/-- tvOS/{tvos=1} /Apple TV/{if (tvos) {print}}' | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)"
+          if [ -z "$UDID" ]; then
+            echo "::error::No available Apple TV simulator device found."
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "Simulator: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          APP="$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 2 -name '*.app' | head -1)"
+          echo "App bundle: $APP"
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl spawn "$UDID" log stream --level debug --style compact \
+            --predicate 'process == "FlightJournal"' > "$RUNNER_TEMP/sim-stream.log" 2>&1 &
+          LOGPID=$!
+          sleep 2
+          echo "Launching com.beatrackfaminc.flightjournal ..."
+          xcrun simctl launch "$UDID" com.beatrackfaminc.flightjournal || true
+          sleep 20
+          kill $LOGPID || true
+          xcrun simctl spawn "$UDID" log show --last 5m --style compact \
+            --predicate 'process == "FlightJournal"' > "$RUNNER_TEMP/sim-show.log" 2>&1 || true
+          find "$HOME/Library/Logs/DiagnosticReports" -name '*FlightJournal*' -mmin -15 \
+            -exec cp {} "$RUNNER_TEMP/" \; 2>/dev/null || true
+          echo "=================== ERROR LINES ==================="
+          grep -h -i -A6 -B2 "Terminating app due to uncaught exception\|Unhandled JS Exception\|reportFatal\|RCTFatal\|Fatal JS\|Exception:" \
+            "$RUNNER_TEMP/sim-stream.log" "$RUNNER_TEMP/sim-show.log" 2>/dev/null | head -160 || true
+          echo "=================== STREAM LOG (tail) ==================="
+          tail -60 "$RUNNER_TEMP/sim-stream.log" 2>/dev/null || true
+          echo "=================== SHOW LOG (tail) ==================="
+          tail -60 "$RUNNER_TEMP/sim-show.log" 2>/dev/null || true
+          echo "=================== VERDICT ==================="
+          if grep -h -q "Terminating app due to uncaught exception\|Unhandled JS Exception" \
+              "$RUNNER_TEMP/sim-stream.log" "$RUNNER_TEMP/sim-show.log" 2>/dev/null; then
+            echo "::error::The app STILL fatals at launch — see the ERROR LINES above."
+            exit 1
+          fi
+          echo "APP SURVIVED LAUNCH — no fatal exception in the captured log."
+
+      - name: Upload the simulator logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tvos-sim-diagnostic-logs
+          path: |
+            ${{ runner.temp }}/sim-stream.log
+            ${{ runner.temp }}/sim-show.log
+            ${{ runner.temp }}/*.ips
+          if-no-files-found: ignore
