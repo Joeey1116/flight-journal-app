@@ -43,7 +43,37 @@ const RNSCREENS_MACOS_STUB = path.resolve(
   'src/macos-stubs/rnscreens-tabs.tsx',
 );
 
+// tvOS stubs (Dec 3, 2026): when EXPO_TV=1 the bundle being produced IS
+// the tvOS bundle (Metro still calls the platform "ios" — the
+// react-native-tvos bundle script maps appletvos to BUNDLE_PLATFORM
+// "ios", so the env var is the only reliable signal). expo-notifications
+// has no tvOS native module, and its JS barrel eagerly evaluates
+// PushTokenManager.native.js, whose top-level
+// requireNativeModule('ExpoPushTokenManager') threw an UNHANDLED fatal
+// at launch — Flight Journal tvOS 1.0 (1007) was rejected under
+// Guideline 2.1(a) for exactly this, and the tvOS simulator diagnostic
+// reproduced it verbatim ("Cannot find native module
+// 'ExpoPushTokenManager'", RCTFatalException). lib/notifications.ts
+// only ever lazy-imports the package inside try/catch, but the barrel
+// still got evaluated at startup — the dynamic-import design alone did
+// NOT protect the tvOS build. Resolving the package to the inert stub
+// keeps its JS out of the tvOS bundle entirely (the same fix that
+// cleared Rewards, Main and Motivation tvOS on Dec 3). iOS/Android/
+// macOS builds never set EXPO_TV, so they resolve the real package.
+const TVOS_MODULE_STUBS = {
+  'expo-notifications': path.resolve(
+    __dirname,
+    'src/tvos-stubs/expo-notifications.ts',
+  ),
+};
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (
+    process.env.EXPO_TV === '1' &&
+    Object.prototype.hasOwnProperty.call(TVOS_MODULE_STUBS, moduleName)
+  ) {
+    return { type: 'sourceFile', filePath: TVOS_MODULE_STUBS[moduleName] };
+  }
   if (platform === 'macos') {
     if (moduleName === 'react-native') {
       return context.resolveRequest(context, 'react-native-macos', platform);

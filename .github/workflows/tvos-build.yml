@@ -207,6 +207,14 @@ jobs:
         # global here — they are harmless on CocoaPods/SPM targets.
         timeout-minutes: 50
         env:
+          # EXPO_TV=1 is REQUIRED here: the JS bundle phase runs inside
+          # this xcodebuild invocation, and metro.config.js keys the
+          # tvOS module stubs (expo-notifications) on EXPO_TV — the
+          # bundle script reports platform 'ios' even for tvOS, so
+          # without this env the stubs don't apply and the archive
+          # ships the launch-fatal bundle (tvOS 1.0 build 1007 was
+          # rejected for exactly that, Dec 3, 2026).
+          EXPO_TV: '1'
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
