@@ -22,6 +22,7 @@ import {
   PRO_NOT_ON_SALE_MESSAGE,
   PRO_NOT_ON_SALE_TITLE,
   SKUS,
+  pricePerUnit,
   usePro,
 } from "../lib/pro";
 
@@ -94,6 +95,10 @@ const PRO_FEATURES = [
 interface Plan {
   sku: string;
   name: string;
+  // Store displayPrice when loaded; undefined while the store hasn't
+  // returned the product — the card then shows the billing period
+  // with no price and the CTA carries no price either.
+  price?: string;
   priceLine: string;
   thenLine: string;
   badge?: string;
@@ -105,38 +110,45 @@ interface Plan {
 function buildPlans(displayPrice: (sku: string) => string | undefined): Plan[] {
   const [monthly, yearly] = SKUS;
   const lifetime = LIFETIME_SKU;
-  // Prices come ONLY from the store's localized displayPrice. When a
-  // product hasn't loaded, show the billing period with no price at
-  // all — a hardcoded USD fallback can differ from the localized price
-  // in the purchase flow (Google Play Subscriptions policy; this is
-  // what got version code 1007 rejected).
-  const yp = displayPrice(yearly);
-  const mp = displayPrice(monthly);
-  const lp = displayPrice(lifetime);
+  // Prices come ONLY from the store's localized displayPrice, plus the
+  // billing period — price AND price per unit are the primary label on
+  // every option (Guideline 3.1.2(c)). When a product hasn't loaded,
+  // show the billing period with no price at all — a hardcoded USD
+  // fallback can differ from the localized price in the purchase flow
+  // (Google Play Subscriptions policy; this is what got version code
+  // 1007 rejected). The trial is secondary text only: it is never
+  // the button label, and the fine print under the button leads with
+  // the price, not the trial.
+  const yp = pricePerUnit(yearly, displayPrice(yearly));
+  const mp = pricePerUnit(monthly, displayPrice(monthly));
+  const lp = pricePerUnit(lifetime, displayPrice(lifetime));
   return [
     {
       sku: yearly,
       name: "Yearly",
-      priceLine: yp ? `${yp} / year` : "Per year",
+      price: displayPrice(yearly),
+      priceLine: yp ?? "Per year",
       thenLine: yp
-        ? `Free for 7 days, then ${yp}/year — cancel anytime`
-        : "Free for 7 days — cancel anytime",
+        ? `${yp} after a 7-day free trial — renews automatically, cancel anytime`
+        : "7-day free trial — cancel anytime",
       badge: "BEST VALUE",
       trial: true,
     },
     {
       sku: monthly,
       name: "Monthly",
-      priceLine: mp ? `${mp} / month` : "Per month",
+      price: displayPrice(monthly),
+      priceLine: mp ?? "Per month",
       thenLine: mp
-        ? `Free for 7 days, then ${mp}/month — cancel anytime`
-        : "Free for 7 days — cancel anytime",
+        ? `${mp} after a 7-day free trial — renews automatically, cancel anytime`
+        : "7-day free trial — cancel anytime",
       trial: true,
     },
     {
       sku: lifetime,
       name: "Lifetime",
-      priceLine: lp ? `${lp} one-time` : "One-time payment",
+      price: displayPrice(lifetime),
+      priceLine: lp ?? "One-time payment",
       thenLine: "One-time payment. No subscription, no trial.",
       trial: false,
     },
@@ -340,8 +352,12 @@ export default function Onboarding() {
                 {busySku !== null
                   ? "…"
                   : selected.trial
-                    ? "Start my 7-day free trial"
-                    : "Get Lifetime"}
+                    ? selected.price
+                      ? `Subscribe — ${selected.priceLine}`
+                      : "Subscribe"
+                    : selected.price
+                      ? `Buy Lifetime — ${selected.priceLine}`
+                      : "Get Lifetime"}
               </Text>
             </TouchableOpacity>
             <Text style={styles.fine}>{selected.thenLine}</Text>

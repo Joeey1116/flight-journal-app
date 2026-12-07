@@ -6,6 +6,14 @@
  * Monthly and Yearly carry a 7-day free trial (presented here and on
  * the onboarding paywall); Lifetime is a one-time purchase, no trial.
  *
+ * Guideline 3.1.2(c) layout rule (Dec 7, 2026 tvOS rejection): the
+ * price AND the price per unit are the primary label on every option
+ * (pricePerUnit in lib/pro.ts — largest, brightest text on the card),
+ * and the trial is secondary smaller muted text underneath. The trial
+ * is never the button label and never larger or brighter than the
+ * price: the button leads with the price ("Subscribe — $4.99 per
+ * month"), and the renewal terms sit in the secondary line.
+ *
  * Products are live in App Store Connect and Play Console with the IDs
  * in lib/pro.ts. Prices on this screen come ONLY from the store's own
  * product data (localized displayPrice) — never a hardcoded fallback:
@@ -31,6 +39,8 @@ import {
   SKU_NAMES,
   SKUS,
   isSubscriptionSku,
+  pricePerUnit,
+  trialLine,
   usePro,
 } from "../lib/pro";
 import { useLogbook } from "../lib/store";
@@ -137,36 +147,42 @@ export default function ProScreen() {
           {SKUS.map((sku) => {
             const p = products.find((x) => x.id === sku);
             const trial = isSubscriptionSku(sku);
-            // Store price only (localized displayPrice). No product
-            // loaded = no price shown and no purchase offered, so the
-            // price on this screen can never differ from the price in
-            // the store's purchase flow.
-            const price = p?.displayPrice ?? "";
+            // Store price only (localized displayPrice) + the billing
+            // period: price AND price per unit are the primary label
+            // (3.1.2(c)). No product loaded = no price shown and no
+            // purchase offered, so the price on this screen can never
+            // differ from the price in the store's purchase flow.
+            const price = pricePerUnit(sku, p?.displayPrice);
+            const cta = trial
+              ? price
+                ? `Subscribe — ${price}`
+                : "Subscribe"
+              : price
+                ? `Buy Lifetime — ${price}`
+                : "Get Pro";
             return (
               <Card key={sku}>
                 <Text style={styles.planName}>{SKU_NAMES[sku] ?? sku}</Text>
                 {price ? <Text style={styles.planPrice}>{price}</Text> : null}
                 <Text style={styles.trialText}>
                   {trial
-                    ? price
-                      ? `Free for 7 days, then ${price} — cancel anytime`
-                      : "Free for 7 days — cancel anytime"
-                    : "One-time purchase — yours forever"}
+                    ? (trialLine(sku, p?.displayPrice) ??
+                      "7-day free trial — cancel anytime")
+                    : "One-time payment — yours forever"}
                 </Text>
                 <PrimaryButton
-                  title={
-                    busySku === sku
-                      ? "…"
-                      : trial
-                        ? "Start 7-day free trial"
-                        : "Get Pro"
-                  }
+                  title={busySku === sku ? "…" : cta}
                   onPress={() => onBuy(sku)}
                   disabled={busySku !== null || !p}
                 />
               </Card>
             );
           })}
+          <Text style={styles.note}>
+            Subscriptions renew automatically until cancelled. Manage or
+            cancel anytime in your store account&apos;s subscription
+            settings.
+          </Text>
           {!connected ? (
             <Text style={styles.note}>
               {`${PRO_NOT_ON_SALE_TITLE} — ${PRO_NOT_ON_SALE_MESSAGE} The plans below are the launch plans; picking one now just shows you this message.`}
@@ -188,8 +204,8 @@ const styles = StyleSheet.create({
   checkRow: { color: COLORS.text, fontSize: 15, paddingVertical: 3 },
   check: { color: COLORS.good, fontWeight: "800" },
   planName: { color: COLORS.text, fontSize: 16, fontWeight: "800" },
-  planPrice: { color: COLORS.muted, fontSize: 13, marginTop: 2 },
-  trialText: { color: COLORS.pro, fontSize: 12, marginTop: 4, lineHeight: 16, marginBottom: 4 },
+  planPrice: { color: COLORS.text, fontSize: 17, fontWeight: "800", marginTop: 2 },
+  trialText: { color: COLORS.muted, fontSize: 12, marginTop: 4, lineHeight: 16, marginBottom: 4 },
   proActive: { color: COLORS.good, fontSize: 15, fontWeight: "800" },
   webNote: { color: COLORS.muted, fontSize: 14, lineHeight: 20 },
   note: { color: COLORS.faint, fontSize: 12, lineHeight: 17, marginTop: 4 },

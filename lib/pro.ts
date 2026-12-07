@@ -276,6 +276,42 @@ export function isSubscriptionSku(sku: string): boolean {
   return sku !== LIFETIME_SKU;
 }
 
+/**
+ * Billing-period labels — the price-per-unit half of Apple's
+ * Guideline 3.1.2(c) disclosure. These are period words only, never
+ * prices: the money figure always comes from the store's localized
+ * displayPrice, so the price on screen can never differ from the
+ * price in the store's purchase flow.
+ */
+export const SKU_PERIOD: Record<string, string> = {
+  "flightjournal.pro.monthly": "per month",
+  "flightjournal.pro.yearly": "per year",
+  "flightjournal.pro": "one-time",
+};
+
+/** "Price + price per unit" line, e.g. "$4.99 per month" or
+ * "$99.99 one-time". Undefined while the store hasn't loaded the
+ * product — the paywalls show no price and offer no purchase then. */
+export function pricePerUnit(sku: string, displayPrice?: string): string | undefined {
+  if (!displayPrice) return undefined;
+  const period = SKU_PERIOD[sku];
+  return period ? `${displayPrice} ${period}` : displayPrice;
+}
+
+/**
+ * Secondary trial line for a subscription SKU — price FIRST, trial
+ * second, so the 7-day free trial is never more prominent than the
+ * billed amount (Guideline 3.1.2(c)). Lifetime has no trial and
+ * returns undefined.
+ */
+export function trialLine(sku: string, displayPrice?: string): string | undefined {
+  if (!isSubscriptionSku(sku)) return undefined;
+  const price = pricePerUnit(sku, displayPrice);
+  return price
+    ? `${price}, after a 7-day free trial — renews automatically, cancel anytime`
+    : "7-day free trial — cancel anytime";
+}
+
 /** Free tier: FREE_ENTRY_LIMIT entries, no export. Pro: unlimited entries + PDF/CSV export. */
 export function canAddEntry(isPro: boolean, entryCount: number): boolean {
   return isPro || entryCount < FREE_ENTRY_LIMIT;
