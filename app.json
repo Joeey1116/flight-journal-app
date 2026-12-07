@@ -9,7 +9,7 @@
         "com.google.android.gms.permission.AD_ID"
       ],
       "package": "com.beatrackfaminc.flightjournal",
-      "versionCode": 4000
+      "versionCode": 4001
     },
     "extra": {
       "eas": {
@@ -18,7 +18,7 @@
     },
     "icon": "./assets/icon.png",
     "ios": {
-      "buildNumber": "4000",
+      "buildNumber": "4001",
       "bundleIdentifier": "com.beatrackfaminc.flightjournal",
       "deploymentTarget": "16.4",
       "infoPlist": {
